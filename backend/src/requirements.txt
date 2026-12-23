@@ -15,5 +15,5 @@ python-multipart
 alembic
 requests
 aiocache
-sentry-sdk[fastapi]
+sentry-sdk[fastapi]>=2,<3
 apscheduler
