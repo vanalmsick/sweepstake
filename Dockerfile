@@ -1,7 +1,7 @@
 # =============================================================================
 # Stage 1 — Build the React frontend
 # =============================================================================
-# node:26-slim (Debian) avoids musl-libc incompatibility with native Node
+# node:XX-slim (Debian) avoids musl-libc incompatibility with native Node
 # modules such as lightningcss (used by Tailwind v4 / PostCSS).
 FROM node:26-slim AS frontend-build
 
