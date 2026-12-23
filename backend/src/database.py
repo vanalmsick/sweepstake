@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 from sqlmodel import SQLModel, create_engine as create_sync_engine
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine.url import make_url
+from sqlalchemy.engine.url import URL, make_url
 from src.config import settings
 from src.logging_config import get_logger
 
@@ -9,6 +9,17 @@ logger = get_logger(__name__)
 
 DATABASE_URL = settings.database_url
 _IS_SQLITE = DATABASE_URL.startswith("sqlite")
+
+
+def to_sync_url(url: URL) -> URL:
+    """Return the synchronous equivalent of an async SQLAlchemy URL.
+
+    The PostgreSQL driver is named explicitly because the default for a bare
+    "postgresql://" URL depends on the SQLAlchemy version: psycopg2 up to 2.0,
+    psycopg (v3) from 2.1. Only psycopg2 is in requirements.txt.
+    """
+    dialect = url.drivername.split("+")[0]
+    return url.set(drivername="postgresql+psycopg2" if dialect == "postgresql" else dialect)
 
 
 def ensure_database_exists(database_url: str) -> None:
@@ -23,15 +34,7 @@ def ensure_database_exists(database_url: str) -> None:
         if not dbname:
             return
 
-        # Use the synchronous driver (drop any async driver suffix)
-        driver = url.drivername.split("+")[0]
-        user = url.username or ""
-        password = url.password or ""
-        host = url.host or "localhost"
-        port = f":{url.port}" if url.port else ""
-        auth = f"{user}:{password}@" if (user or password) else ""
-
-        sync_url = f"{driver}://{auth}{host}{port}/postgres"
+        sync_url = to_sync_url(url).set(host=url.host or "localhost", database="postgres")
 
         sync_engine = create_engine(sync_url, isolation_level="AUTOCOMMIT")
         with sync_engine.connect() as conn:
