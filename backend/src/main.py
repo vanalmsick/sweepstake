@@ -15,6 +15,7 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from src.config import settings
+from src.database import to_sync_url
 
 if settings.sentry_dsn:
     sentry_sdk.init(
@@ -239,12 +240,11 @@ def run_alembic_startup_workflow() -> None:
         logger.info("Alembic startup migration workflow complete.")
         return
 
-    # Build a synchronous database URL (strip the async driver suffix) so we
+    # Build a synchronous database URL (swap out the async driver) so we
     # can hold a PostgreSQL session-level advisory lock for the duration of
     # the migration.  This prevents multiple gunicorn workers from racing to
     # create the same schema objects (e.g. enum types) on a fresh database.
-    sync_driver = url.drivername.split("+")[0]  # "postgresql+asyncpg" → "postgresql"
-    sync_url = url.set(drivername=sync_driver)
+    sync_url = to_sync_url(url)
     # render_as_string(hide_password=False) is required — str(URL) redacts the
     # password as "***" for security logging, which breaks the actual connection.
     sync_engine = create_engine(sync_url.render_as_string(hide_password=False))
